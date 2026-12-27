@@ -12,6 +12,12 @@ RUN npm run build
 # Final stage: nginx running as a non-root user, serving only the built files
 FROM nginxinc/nginx-unprivileged:1.30-alpine
 
+# Install the security updates released after the base image was built,
+# then drop back to the non-root nginx user
+USER root
+RUN apk upgrade --no-cache
+USER 101
+
 COPY --from=build /app/build /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
