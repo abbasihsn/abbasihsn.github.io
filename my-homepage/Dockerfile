@@ -1,29 +1,18 @@
-# Build stage
-FROM node:18-alpine as build
+# Build stage: the source code exists only here and is not copied to the final image
+FROM node:22-alpine AS build
 
 WORKDIR /app
 
-# Copy package files and install dependencies
 COPY package.json package-lock.json ./
 RUN npm ci
 
-# Copy the rest of the application
 COPY . .
-
-# Build the application
 RUN npm run build
 
-# Production stage
-FROM nginx:alpine
+# Final stage: nginx running as a non-root user, serving only the built files
+FROM nginxinc/nginx-unprivileged:1.30-alpine
 
-# Copy built files from build stage to nginx
 COPY --from=build /app/build /usr/share/nginx/html
-
-# Copy custom nginx config for SPA routing
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
-# Expose port 80
-EXPOSE 80
-
-# Start nginx
-CMD ["nginx", "-g", "daemon off;"] 
+EXPOSE 8080
