@@ -2,56 +2,40 @@
 
 Personal portfolio website built with React, deployed via Docker with nginx.
 
-**Live URL:** [hasanabbasi.ca](https://hasanabbasi.ca)
+**Live URL:** [hasanabbasi.com](https://hasanabbasi.com)
 
 ---
 
 ## Deployment
 
-This project runs in a Docker container with nginx serving the production build.
+The site is deployed as a container image. The server never has the source code.
 
-### Quick Deploy (Rebuild & Restart)
+1. A push to `main` that changes `my-homepage/` starts the `Build image` workflow (`.github/workflows/build-image.yml`).
+2. The workflow builds the image, scans it for known vulnerabilities, starts it once as a smoke test, and pushes it to `ghcr.io/abbasihsn/my-homepage` with the tags `main` and `sha-<commit>`.
+3. The server checks the registry every 5 minutes and restarts the site when the `main` tag has changed.
 
-```bash
-cd /home/abbasihsn/abbasihsn.github.io/my-homepage
-docker stop my-homepage && docker rm my-homepage && docker build -t my-homepage . && docker run -d --name my-homepage -p 3001:80 --restart unless-stopped my-homepage
-```
-
-### Step-by-Step Deployment
-
-1. **Stop the existing container:**
-   ```bash
-   docker stop my-homepage
-   docker rm my-homepage
-   ```
-
-2. **Build the new image:**
-   ```bash
-   docker build -t my-homepage .
-   ```
-
-3. **Run the container:**
-   ```bash
-   docker run -d --name my-homepage -p 3001:80 --restart unless-stopped my-homepage
-   ```
-
-### Check Status
+To publish without a code change, run the workflow by hand:
 
 ```bash
-docker ps --filter "name=my-homepage"
+gh workflow run build-image.yml -R abbasihsn/abbasihsn.github.io
 ```
 
-### View Logs
+If the scan or the smoke test fails, nothing is pushed and the site keeps running the previous image.
+
+### Run locally
 
 ```bash
-docker logs my-homepage
+cd my-homepage
+docker compose up -d --build
 ```
 
-### Architecture
+The site is then at [http://localhost:3001](http://localhost:3001). The port is bound to `127.0.0.1` only.
 
-- **Port 3001** on host maps to **port 80** inside the container
-- nginx serves the React production build
-- SPA routing is handled via `nginx.conf` (redirects all routes to `index.html`)
+### Image layout
+
+- The build stage uses Node to produce the static files. Source code and `node_modules` stay in that stage.
+- The final image is the official nginx image running as a non-root user on port 8080. It can run with a read-only filesystem; `nginx.conf` keeps every writable path in `/tmp`.
+- SPA routing is handled in `nginx.conf` (unknown routes fall back to `index.html`).
 
 ---
 
