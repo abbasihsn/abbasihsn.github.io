@@ -9,16 +9,15 @@ RUN npm ci
 COPY . .
 RUN npm run build
 
-# Final stage: nginx running as a non-root user, serving only the built files
-FROM nginxinc/nginx-unprivileged:1.30-alpine
+# Final stage: the official nginx image, serving only the built files
+FROM nginx:1.30-alpine
 
-# Install the security updates released after the base image was built,
-# then drop back to the non-root nginx user
-USER root
-RUN apk upgrade --no-cache
-USER 101
+# Install the security updates released after the base image was built
+RUN apk upgrade --no-cache && rm /etc/nginx/conf.d/default.conf
 
+COPY nginx.conf /etc/nginx/nginx.conf
 COPY --from=build /app/build /usr/share/nginx/html
-COPY nginx.conf /etc/nginx/conf.d/default.conf
 
+# Run as the non-root nginx user; nginx.conf keeps all writable paths in /tmp
+USER 101
 EXPOSE 8080

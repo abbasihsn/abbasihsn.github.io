@@ -51,6 +51,21 @@ jobs:
           fail-build: true
           output-format: table
 
+      - name: Smoke test (non-root, read-only filesystem, no capabilities)
+        run: |
+          docker run -d --name smoke --read-only --tmpfs /tmp --cap-drop ALL \
+            --security-opt no-new-privileges -p 127.0.0.1:8080:8080 "$IMAGE:scan"
+          ok=""
+          for i in $(seq 1 15); do
+            if curl -fsS http://127.0.0.1:8080/ | grep -q 'id="root"'; then ok=1; break; fi
+            sleep 1
+          done
+          docker logs smoke
+          test -n "$ok"
+          test "$(docker exec smoke id -u)" = "101"
+          curl -fsS -o /dev/null http://127.0.0.1:8080/piano-quiz
+          docker rm -f smoke
+
       - name: Log in to GHCR
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
